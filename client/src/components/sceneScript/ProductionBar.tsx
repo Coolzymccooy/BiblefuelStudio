@@ -3,7 +3,7 @@ import { AlertTriangle, Clapperboard, Download, Mic, Sparkles, Square } from 'lu
 import { Button } from '../ui/Button';
 import type { SceneScriptProject } from '../../lib/sceneScriptTypes';
 import { TimingQualityNotice } from '../ui/TimingQualityNotice';
-import { sceneScriptTimingBlocked, sceneScriptTimingMessages } from '../../lib/timingQuality';
+import { sceneScriptTimingProblems, sceneScriptTimingMessages } from '../../lib/timingQuality';
 import { clock, money } from './format';
 
 interface Props {
@@ -17,6 +17,8 @@ interface Props {
   onCancelShots: () => void;
   onRender: () => void;
   onCancelRender: () => void;
+  onRepairTiming: (lineIds: string[]) => void;
+  onSetCaptions: (enabled: boolean) => void;
 }
 
 function Step({ n, title, status, children }: { n: number; title: string; status: string; children: React.ReactNode }) {
@@ -39,7 +41,7 @@ function VoiceStep({ project, busy, onVoice }: Pick<Props, 'project' | 'busy' | 
         {project.timeline ? `Length ${clock(project.timeline.total)}.` : 'Each line is recorded in its own voice.'}
         {project.needsVoice && voiced > 0 ? ' Some lines changed since they were recorded.' : ''}
       </p>
-      <Button onClick={onVoice} isLoading={busy === 'voice' || project.running.voice} disabled={!project.needsVoice || project.running.voice}>
+      <Button onClick={onVoice} isLoading={busy === 'voice' || project.running.voice} disabled={!project.needsVoice || project.running.voice || busy !== null}>
         <Mic size={16} aria-hidden="true" /> {!voiced ? 'Record voices' : project.needsVoice ? 'Record changed lines' : 'All lines recorded'}
       </Button>
     </Step>
@@ -110,17 +112,46 @@ function RenderResult({ render }: { render: SceneScriptProject['render'] }) {
   );
 }
 
-function VideoStep({ project, busy, onRender, onCancelRender }: Pick<Props, 'project' | 'busy' | 'onRender' | 'onCancelRender'>) {
-  const timingBlocked = sceneScriptTimingBlocked(project);
+function VideoStep({ project, busy, onRender, onCancelRender, onRepairTiming, onSetCaptions }: Pick<Props, 'project' | 'busy' | 'onRender' | 'onCancelRender' | 'onRepairTiming' | 'onSetCaptions'>) {
+  const problems = sceneScriptTimingProblems(project);
+  const captionsEnabled = project.captions?.enabled !== false;
+  const timingBlocked = captionsEnabled && problems.length > 0;
   const render = project.render;
   const rendering = project.running.render || render.status === 'queued' || render.status === 'rendering';
+  const editingDisabled = rendering || busy !== null || project.running.voice || project.running.shots;
   return (
     <Step n={3} title="Video" status={rendering ? `Rendering ${render.progress ?? 0}%` : render.status === 'done' ? 'Ready' : ''}>
       {project.blockers.length > 0 && !rendering && (
         <ul className="space-y-1">{project.blockers.map((b) => <li key={b} className="text-help">{b}</li>)}</ul>
       )}
       <TimingQualityNotice messages={sceneScriptTimingMessages(project)} />
-      {timingBlocked && <p role="alert" className="text-xs text-bf-danger">Caption export blocked: unresolved or missing word spans could omit words. Re-record the affected lines, or turn captions off to render without captions.</p>}
+      {timingBlocked && (
+        <div className="space-y-2 rounded-lg border border-editor-line p-3">
+          <p role="alert" className="text-xs font-medium text-bf-danger">Caption export blocked: {problems.length} recorded {problems.length === 1 ? 'line needs' : 'lines need'} timing repair.</p>
+          <ul className="space-y-2" aria-label="Lines with caption timing problems">
+            {problems.map(({ line, reasons, affectedWords }, index) => {
+              const scene = project.scenes?.find((s) => s.id === line.sceneId);
+              return (
+                <li key={line.id ?? index} className="text-xs text-bf-sub">
+                  <p className="font-semibold text-bf-cream">{scene ? `Scene ${scene.number} · ${scene.title}` : 'Script line'} {line.id ? `(${line.id})` : ''}</p>
+                  <p className="break-words">{line.text}</p>
+                  <p className="text-bf-warn">{reasons.join(' · ')}</p>
+                  {affectedWords.length > 0 && <p className="break-words">Affected words: {affectedWords.join(', ')}</p>}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-help">Re-record the affected lines in their current voices. Your other recordings and video clips stay unchanged. If timing still fails, edit the listed line in Script and voices and try again.</p>
+          {project.needsVoice && <p className="text-help">Record the previously changed lines first.</p>}
+          <Button variant="secondary" disabled={editingDisabled || project.needsVoice} isLoading={busy === 'repair'} onClick={() => onRepairTiming(problems.map(({ line }) => line.id))}>Re-record affected lines</Button>
+        </div>
+      )}
+      {!captionsEnabled && <p className="text-xs text-bf-warn">Captions are off. Your next render will contain no captions.</p>}
+      {(timingBlocked || !captionsEnabled) && (
+        <Button variant="ghost" disabled={editingDisabled} onClick={() => onSetCaptions(!captionsEnabled)}>
+          {captionsEnabled ? 'Turn captions off' : 'Turn captions on'}
+        </Button>
+      )}
       {render.status === 'error' && <p className="text-xs text-bf-danger">{render.error}</p>}
       {rendering && (
         <div className="h-1.5 overflow-hidden rounded-full bg-bf-input" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={render.progress ?? 0} aria-label="Render progress">
@@ -152,7 +183,7 @@ export function ProductionBar(p: Props) {
     <div className="grid gap-3 lg:grid-cols-3">
       <VoiceStep project={p.project} busy={p.busy} onVoice={p.onVoice} />
       <ClipsStep {...p} />
-      <VideoStep project={p.project} busy={p.busy} onRender={p.onRender} onCancelRender={p.onCancelRender} />
+      <VideoStep {...p} />
     </div>
   );
 }
