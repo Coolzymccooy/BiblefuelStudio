@@ -17,6 +17,7 @@ import { CastPanel } from '../components/sceneScript/CastPanel';
 import { ShotsPanel } from '../components/sceneScript/ShotsPanel';
 import { MusicPanel } from '../components/sceneScript/MusicPanel';
 import { ProductionBar } from '../components/sceneScript/ProductionBar';
+import { SceneScriptPublishPanel } from '../components/sceneScript/SceneScriptPublishPanel';
 import { cartoonApi } from '../lib/cartoonApi';
 import type { CartoonSummary } from '../lib/cartoonTypes';
 import { ModeChoice, type SceneScriptMode } from '../components/cartoon/ModeChoice';
@@ -131,6 +132,12 @@ function ProjectEditor({ id }: { id: string }) {
         onSetCaptions={(enabled) => editChecked({ captions: { enabled } })}
         onCaptionsChange={(captions) => { void editChecked({ captions }); }}
       />
+
+      {project.render.status === 'done' && project.render.url && (
+        <Section title="Share & publish" subtitle="Publish directly to YouTube, post to TikTok, or share anywhere." defaultOpen>
+          <SceneScriptPublishPanel project={project} />
+        </Section>
+      )}
 
       <Section title="Script and voices" subtitle="Every spoken line, exactly as you wrote it." defaultOpen>
         <ScriptView project={project} voices={voices} onEdit={onEdit} />
