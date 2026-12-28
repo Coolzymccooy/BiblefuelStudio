@@ -1,4 +1,3 @@
-import { preserveMatchingWords } from './timelineTrackSync';
 import type { LyricLine } from './lyricVideoTypes';
 import type { StoryProject } from './storyTypes';
 import type { SceneScriptProject } from './sceneScriptTypes';
@@ -41,20 +40,41 @@ export const storyTimingText = (project: StoryProject): string => timingQualityT
 export const lyricTimingText = (line: LyricLine): string => timingQualityText(line.timingQuality);
 export const lyricTimingMessages = (lines: LyricLine[]): string[] => [...new Set(lines.map(lyricTimingText))];
 
+/** The same omission checks as render, with actionable per-line details. */
+export function sceneScriptTimingProblems(project: SceneScriptProject) {
+  return project.lines.flatMap((line) => {
+    const audio = line.audio;
+    if (!audio || line.kind === 'chant' || line.kind === 'reference') return [];
+    const reasons: string[] = [];
+    const words = Array.isArray(audio.words) ? audio.words : [];
+    if (audio.timing?.quality === 'unresolved') reasons.push('Unresolved timing');
+    if (!words.length) reasons.push('Missing word timestamps');
+    const lexical = words.filter((word) => word && typeof word.text === 'string' && /[\p{L}\p{N}]/u.test(word.text));
+    const authored = String(line.text || '').split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token));
+    // Match server/src/lib/sceneScript/captionTiming.js: ordered lexical
+    // coverage is independent of whether the associated spans are usable.
+    const key = (text: string) => text.toLowerCase()
+      .replace(/^["'“”‘’(\[\{,!?;:]+/u, '')
+      .replace(/["'“”‘’)\]\},.!?;:]+$/u, '');
+    if (!authored.length || lexical.length !== authored.length || authored.some((text, index) => key(text) !== key(lexical[index].text))) {
+      reasons.push('Words do not match the script');
+    }
+    const invalid = words.flatMap((word, index) => {
+      const nonspoken = word && typeof word.text === 'string' && word.text.trim() && !/[\p{L}\p{N}]/u.test(word.text)
+        && audio.timing?.tokens?.some((t) => t.index === index && t.text === word.text && t.provenance === 'nonspoken');
+      return !nonspoken && (!word || !Number.isFinite(word.start) || !Number.isFinite(word.end) || word.end <= word.start)
+        ? [word?.text || `word ${index + 1}`] : [];
+    });
+    if (invalid.length) reasons.push('Invalid word timestamps');
+    const unresolved = audio.timing?.tokens?.filter((t) => t.provenance === 'unresolved').map((t) => t.text) ?? [];
+    const affectedWords = [...new Set([...unresolved, ...invalid])];
+    return reasons.length ? [{ line, reasons, affectedWords }] : [];
+  });
+}
+
 /** Positive word spans are required for captions; zero-width tokens must not disappear silently. */
 export function sceneScriptTimingBlocked(project: SceneScriptProject): boolean {
-  return project.captions?.enabled !== false && project.lines.some((line) => line.audio && line.kind !== 'chant' && line.kind !== 'reference' && (
-    line.audio.timing?.quality === 'unresolved'
-    || !Array.isArray(line.audio.words) || !line.audio.words.length
-    || !/[\p{L}\p{N}]/u.test(String(line.text || ''))
-    || !preserveMatchingWords(line.audio.words.filter((word) => word && typeof word.text === 'string' && /[\p{L}\p{N}]/u.test(word.text)).map((word) => ({ text: word.text, startMs: word.start, endMs: word.end })),
-      [String(line.text || '').split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).join(' ')])
-    || line.audio.words.some((word, index) => {
-      const nonspoken = word && typeof word.text === 'string' && word.text.trim() && !/[\p{L}\p{N}]/u.test(word.text)
-        && line.audio!.timing?.tokens?.some((t) => t.index === index && t.text === word.text && t.provenance === 'nonspoken');
-      return !nonspoken && (!word || !Number.isFinite(word.start) || !Number.isFinite(word.end) || word.end <= word.start);
-    })
-  ));
+  return project.captions?.enabled !== false && sceneScriptTimingProblems(project).length > 0;
 }
 export function sceneScriptTimingMessages(project: SceneScriptProject): string[] {
   return [...new Set(project.lines.filter((line) => line.audio).map((line) => timingQualityText(line.audio!.timing)))];

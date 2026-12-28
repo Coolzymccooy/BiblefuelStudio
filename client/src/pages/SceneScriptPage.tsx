@@ -123,6 +123,12 @@ function ProjectEditor({ id }: { id: string }) {
         onCancelShots={() => run('cancel', () => sceneScriptApi.cancelShots(id))}
         onRender={() => run('render', () => sceneScriptApi.render(id))}
         onCancelRender={() => run('cancel', () => sceneScriptApi.cancelRender(id))}
+        onRepairTiming={(lineIds) => run('repair', async () => {
+          const marked = await sceneScriptApi.update(id, { lines: lineIds.map((lineId) => ({ id: lineId, retake: true })) });
+          apply(marked);
+          return sceneScriptApi.voice(id);
+        })}
+        onSetCaptions={(enabled) => editChecked({ captions: { enabled } })}
       />
 
       <Section title="Script and voices" subtitle="Every spoken line, exactly as you wrote it." defaultOpen>
