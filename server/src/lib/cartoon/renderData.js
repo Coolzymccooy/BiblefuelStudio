@@ -1,6 +1,7 @@
 import { FPS, FRAME } from "../sceneScript/renderData.js";
 import { VERSE_CARD_SEC, END_CARD_SEC, MAX_FILM_SEC } from "./plan.js";
 import { BED_BASE, BED_DUCK } from "./filmCurves.js";
+import { DEFAULT_CARTOON_TEMPLATE, normaliseCaptions } from "../sceneScript/captionTemplates.js";
 
 /**
  * The props the "Cartoon" Remotion composition renders from (spec section
@@ -240,6 +241,7 @@ export function buildCartoonRenderData(project, { url, names }) {
   const frame = FRAME[project.meta?.aspect] || FRAME.portrait;
   const total = timeline.total;
   const reference = project.meta?.verse?.reference || "";
+  const cap = normaliseCaptions(project.captions, DEFAULT_CARTOON_TEMPLATE);
   return {
     fps: FPS, width: frame.width, height: frame.height, total,
     verse: { reference, text: verseText(project.meta?.verse?.text), from: 0, to: VERSE_CARD_SEC },
@@ -247,7 +249,8 @@ export function buildCartoonRenderData(project, { url, names }) {
       id: s.id, sceneId: s.sceneId, from: s.from, to: s.to, src: url(names.clips[s.id]), trimTo: s.len, dissolve: s.dissolve,
     })),
     captions: cartoonCaptions(project, timeline),
-    captionsOn: project.captions?.enabled !== false,
+    captionsOn: cap.enabled,
+    captionStyle: { template: cap.template, accent: cap.accent, position: cap.position },
     bed: project.music?.bed && names.bed
       ? { src: url(names.bed), base: BED_BASE, duck: BED_DUCK, windows: duckWindows(project, timeline) }
       : null,

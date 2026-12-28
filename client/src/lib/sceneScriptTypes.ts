@@ -1,4 +1,5 @@
 import type { TimingQuality } from './timingQuality';
+import type { SceneScriptCaptions } from './captionTemplates';
 export type LineKind = 'narration' | 'scripture' | 'reference' | 'chant';
 
 export interface SceneScriptWord { text: string; start: number; end: number }
@@ -129,7 +130,7 @@ export interface SceneScriptProject {
   endCard: { reference: string; text: string } | null;
   cast: Record<string, CastEntry>;
   look: { lead: string; peopleNote: string; style: string };
-  captions: { enabled: boolean };
+  captions: SceneScriptCaptions;
   shots: SceneScriptShot[];
   timeline: { total: number; lines: { id: string; start: number; dur: number; gap: number }[] } | null;
   voice: StageStatus;

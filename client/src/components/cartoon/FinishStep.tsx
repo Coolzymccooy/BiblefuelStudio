@@ -16,6 +16,8 @@ import { isApiError } from '../../lib/apiError';
 import { toastError } from '../../lib/errors';
 import { fetchMusicLibrary, type MusicTrack } from '../../lib/musicLibraryApi';
 import type { CartoonEdit, CartoonErrorPayload, CartoonProject } from '../../lib/cartoonTypes';
+import { DEFAULT_CARTOON_TEMPLATE } from '../../lib/captionTemplates';
+import { CaptionStylePicker } from '../sceneScript/CaptionStylePicker';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Input } from '../ui/Input';
@@ -48,34 +50,6 @@ function useBeds(): MusicTrack[] {
   return tracks.filter((t) => !/\(vocal\)/.test(t.label));
 }
 
-function CaptionsSwitch({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (next: boolean) => void }) {
-  return (
-    <div className="flex items-start gap-3">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-labelledby="cartoon-captions-label"
-        aria-describedby="cartoon-captions-help"
-        disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-editor-accent disabled:cursor-not-allowed disabled:opacity-60 ${
-          checked ? 'border-transparent bg-accent-fill' : 'border-editor-line bg-editor-panel'
-        }`}
-      >
-        <span
-          aria-hidden="true"
-          className={`inline-block h-4 w-4 rounded-full transition-transform duration-150 motion-reduce:transition-none ${checked ? 'translate-x-5 bg-accent-ink' : 'translate-x-1 bg-editor-dim'}`}
-        />
-      </button>
-      <div className="min-w-0">
-        <span id="cartoon-captions-label" className="text-sm text-bf-cream">Captions</span>
-        <p id="cartoon-captions-help" className="text-help">The dialogue on screen, with each speaker's name the first time they speak.</p>
-      </div>
-    </div>
-  );
-}
-
 interface SettingsProps {
   project: CartoonProject;
   disabled: boolean;
@@ -105,7 +79,14 @@ function Settings({ project, disabled, onSaved, saving, setSaving }: SettingsPro
 
   return (
     <div className="space-y-4 rounded-card border border-editor-line bg-bf-card p-4">
-      <CaptionsSwitch checked={project.captions.enabled} disabled={off} onChange={(enabled) => { void save({ captions: { enabled } }); }} />
+      <CaptionStylePicker
+        value={project.captions}
+        defaultTemplate={DEFAULT_CARTOON_TEMPLATE}
+        disabled={off}
+        idPrefix="cartoon-captions"
+        helpText="The dialogue on screen, with each speaker's name the first time they speak."
+        onChange={(captions) => { void save({ captions }); }}
+      />
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Music bed" htmlFor="cartoon-bed" hint="Ducked under the speech automatically.">
           <Select id="cartoon-bed" value={bed} disabled={off} onChange={(e) => { void save({ bed: e.target.value || null }); }}>

@@ -129,6 +129,7 @@ function ProjectEditor({ id }: { id: string }) {
           return sceneScriptApi.voice(id);
         })}
         onSetCaptions={(enabled) => editChecked({ captions: { enabled } })}
+        onCaptionsChange={(captions) => { void editChecked({ captions }); }}
       />
 
       <Section title="Script and voices" subtitle="Every spoken line, exactly as you wrote it." defaultOpen>

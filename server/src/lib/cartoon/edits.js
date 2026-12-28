@@ -3,6 +3,7 @@ import { parseCartoonScript } from "./parse.js";
 import { checkFilm, MAX_FILM_SEC, MAX_SHOTS } from "./plan.js";
 import { styleId, isStyleName } from "./styles.js";
 import { isBedRef } from "../sceneScript/music.js";
+import { DEFAULT_CARTOON_TEMPLATE, mergeCaptionsEdit } from "../sceneScript/captionTemplates.js";
 
 /**
  * The rules the cartoon router applies when a project is edited (spec section
@@ -163,7 +164,7 @@ function applyExtras(project, body) {
   let next = project;
   const title = str(body.title, MAX_TITLE_CHARS);
   if (title) next = { ...next, meta: { ...next.meta, title } };
-  if (isObject(body.captions) && typeof body.captions.enabled === "boolean") next = { ...next, captions: { ...next.captions, enabled: body.captions.enabled } };
+  if (isObject(body.captions)) next = { ...next, captions: mergeCaptionsEdit(next.captions, body.captions, DEFAULT_CARTOON_TEMPLATE) };
   if (body.bed === null || isBedRef(body.bed)) next = { ...next, music: { ...next.music, bed: body.bed } };
   if (isObject(body.endCard)) {
     const text = str(body.endCard.text, MAX_END_CARD_CHARS);

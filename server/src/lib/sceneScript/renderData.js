@@ -1,6 +1,7 @@
 import { shotSpans } from "./shots.js";
 import { baseLevel } from "./mixCurve.js";
 import { XFADE_SEC, refineLook, shotPlayback } from "./refine.js";
+import { normaliseCaptions, DEFAULT_HUMAN_TEMPLATE } from "./captionTemplates.js";
 
 /**
  * The props the Remotion composition renders from: every time is in
@@ -93,10 +94,12 @@ export function buildRenderData(project, assets) {
   const sections = musicSections(project, tl);
   const lastChant = lines.at(-1)?.kind === "chant" ? lines.at(-1) : null;
   const hb = sections.find((s) => s.heartbeat);
+  const cap = normaliseCaptions(project.captions, DEFAULT_HUMAN_TEMPLATE);
   return {
     fps: FPS, width: frame.width, height: frame.height, total: tl.total, intro: tl.intro,
     title: project.meta?.title || "", reference: project.meta?.reference || "",
-    captions: project.captions?.enabled !== false,
+    captions: cap.enabled,
+    captionStyle: { template: cap.template, accent: cap.accent, position: cap.position },
     lines,
     voice: lines.map((l) => ({ id: l.id, start: l.start, src: assets.url(assets.names.voice[l.id]) })),
     shots,

@@ -80,7 +80,7 @@ describe('FinishStep', () => {
 
   it('captions, music and end card save through update', async () => {
     vi.mocked(cartoonApi.update).mockImplementation(async (_id, edit) => project({
-      captions: edit.captions ?? { enabled: true },
+      captions: { enabled: true, ...edit.captions },
       music: { bed: edit.bed === undefined ? 'library:calm' : edit.bed },
     }));
     render(<Harness initial={project()} />);

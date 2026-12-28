@@ -6,6 +6,8 @@
  * a clip is null before filming, a portrait is null before it is made.
  */
 
+import type { SceneScriptCaptions } from './captionTemplates';
+
 export type CartoonPortraitStatus = 'making' | 'done' | 'error';
 
 export interface CartoonPortrait {
@@ -171,7 +173,7 @@ export interface CartoonProject {
   shotListApproved: boolean;
   seed: number;
   music: { bed: string | null };
-  captions: { enabled: boolean };
+  captions: SceneScriptCaptions;
   endCard: { text: string };
   spentUsd: number;
   warnings: string[];
@@ -242,7 +244,7 @@ export interface CartoonEdit {
   style?: string;
   cast?: Record<string, { look?: string; voice?: string }>;
   shots?: { id: string; note?: string; firstFrame?: CartoonFirstFrame }[];
-  captions?: { enabled: boolean };
+  captions?: Partial<SceneScriptCaptions>;
   bed?: string | null;
   endCard?: { text: string };
 }

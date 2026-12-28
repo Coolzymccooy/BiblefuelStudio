@@ -2,6 +2,7 @@ import { parseSceneScript } from "./parse.js";
 import { defaultCast } from "./cast.js";
 import { withSuggestedBeds } from "./music.js";
 import { planShots, mentionsLead, DEFAULT_LEAD_MAN, DEFAULT_PEOPLE_NOTE, STYLE_SUFFIX } from "./shots.js";
+import { normaliseCaptions, DEFAULT_HUMAN_TEMPLATE } from "./captionTemplates.js";
 
 /**
  * Turn pasted markdown into the fields of a new scene-script project:
@@ -37,7 +38,7 @@ export function projectFromMarkdown(markdown) {
     endCard: script.endCard,
     cast: defaultCast(script),
     look: { lead: lead.descriptor, peopleNote: DEFAULT_PEOPLE_NOTE, style: STYLE_SUFFIX },
-    captions: { enabled: true },
+    captions: normaliseCaptions({ enabled: true }, DEFAULT_HUMAN_TEMPLATE),
     shots: planShots(script).map((s) => ({ ...s, clip: null })),
     timeline: null,
     voice: { status: "idle" },

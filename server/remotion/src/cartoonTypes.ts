@@ -1,6 +1,8 @@
 // The props of the "Cartoon" composition, built by
 // server/src/lib/cartoon/renderData.js. Every time is in film seconds.
 
+import type { CaptionStyle, FontUrls } from "./types";
+
 export type CartoonWord = { text: string; start: number; end: number };
 
 /** One clip in the film: plays from its start for `trimTo` seconds, with its own sound. */
@@ -40,7 +42,8 @@ export type CartoonRenderData = {
   shots: CartoonShot[];
   captions: CartoonCaption[];
   captionsOn: boolean;
+  captionStyle?: CaptionStyle;
   bed: CartoonBed | null;
   endCard: { from: number; to: number; reference: string; text: string; brand: string };
-  fonts: { sans?: string; serif?: string; serifItalic?: string };
+  fonts: FontUrls;
 };
