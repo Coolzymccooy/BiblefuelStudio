@@ -31,7 +31,7 @@ test("cartoonFromScript builds the stored project shape", () => {
   assert.equal(out.shotListApproved, false);
   assert.ok(Number.isInteger(out.seed) && out.seed >= 1 && out.seed <= 2147483647);
   assert.match(out.music.bed, /^library:/);
-  assert.deepEqual(out.captions, { enabled: true });
+  assert.deepEqual(out.captions, { enabled: true, template: "classic-paged", accent: "gold", position: "lower" });
   assert.deepEqual(out.endCard, { text: "" });
   assert.equal(out.spentUsd, 0);
   assert.deepEqual(out.render, { status: "idle" });

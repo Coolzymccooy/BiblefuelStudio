@@ -1,11 +1,16 @@
-// Kinetic captions from the line model: narration lands word by word in the
-// lower third, emphasis lines pop in large gold capitals, scripture is serif
-// italic with who said it, references get a card, chants sit centre.
+// Kinetic captions from the line model: narration uses the shared next-gen
+// Remotion caption engine (soft-box single-line gold by default, or any
+// chosen template), emphasis lines pop in gold capitals (paged cleanly if long),
+// scripture is paged serif italic with speaker eyebrow, references get a card,
+// and chants sit centre.
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import type { Line, RenderData } from "./types";
+import { DEFAULT_HUMAN_TEMPLATE, resolveCaptionAccent } from "../../src/lib/sceneScript/captionTemplates.js";
+import type { CaptionStyle, Line, RenderData } from "./types";
 import { SANS, SERIF, SERIF_ITALIC } from "./fonts";
 import { captionOpacity, scheduleCaptions, type CaptionWindow } from "./captionSchedule";
+import { activeCaptionPage, buildCaptionPages, ensureTimedWords } from "./captionPages";
+import { KineticCaption } from "./KineticCaption";
 
 export const GOLD = "#F2C46D";
 export const SHADOW = "0 4px 24px rgba(0,0,0,0.85), 0 2px 6px rgba(0,0,0,0.9)";
@@ -15,22 +20,26 @@ function useScale() {
   return { s: Math.min(width, height) / 1080, width, height };
 }
 
-function Words({ line, t, style, activeColor, upper = false }: {
-  line: Line; t: number; style: React.CSSProperties; activeColor: string; upper?: boolean;
+function PagedBlockWords({ line, t, style, activeColor, upper = false, pageTemplate = "classic-paged" }: {
+  line: Line; t: number; style: React.CSSProperties; activeColor: string; upper?: boolean; pageTemplate?: string;
 }) {
   const { fps } = useVideoConfig();
   const local = t - line.start;
-  const words = line.words.length ? line.words : [{ text: line.text, start: 0, end: line.dur }];
+  const timed = ensureTimedWords(line.words, line.text, line.dur);
+  const pages = buildCaptionPages(timed, pageTemplate);
+  const active = activeCaptionPage(pages, local, pageTemplate, line.dur + 0.9);
+  if (!active) return null;
+  const words = active.page.words;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", columnGap: "0.28em", rowGap: "0.05em", ...style }}>
       {words.map((w, i) => {
         const appear = spring({ frame: Math.round((local - w.start + 0.06) * fps), fps, config: { damping: 18, stiffness: 180 } });
-        const active = local >= w.start && local < w.end + 0.08;
+        const isAct = local >= w.start && local < w.end + 0.08;
         return (
-          <span key={i} style={{
+          <span key={`${active.page.index}-${i}`} style={{
             opacity: appear,
             transform: `translateY(${(1 - appear) * 22}px) scale(${0.92 + appear * 0.08})`,
-            color: active ? activeColor : (style.color as string),
+            color: isAct ? activeColor : (style.color as string),
             display: "inline-block",
           }}>
             {upper ? w.text.toUpperCase() : w.text}
@@ -58,23 +67,26 @@ function ReferenceCard({ t, line, window }: { t: number; line: Line; window: Cap
   );
 }
 
-function CaptionLine({ line, t, window }: { line: Line; t: number; window: CaptionWindow }) {
+function CaptionLine({ line, t, window, captionStyle }: {
+  line: Line; t: number; window: CaptionWindow; captionStyle?: CaptionStyle;
+}) {
   const { fps } = useVideoConfig();
   const { s, width, height } = useScale();
   const pad = `0 ${width * 0.074}px`;
   if (line.kind === "reference") return <ReferenceCard t={t} line={line} window={window} />;
   const o = captionOpacity(window, t);
   if (o <= 0) return null;
+  const accent = resolveCaptionAccent(captionStyle?.accent);
   if (line.kind === "scripture") {
     return (
       <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", paddingTop: height * 0.156, opacity: o }}>
         {line.label ? (
-          <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 30 * s, letterSpacing: "0.3em", color: GOLD, marginBottom: 28 * s, textShadow: SHADOW }}>
+          <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 30 * s, letterSpacing: "0.3em", color: accent.hex, marginBottom: 28 * s, textShadow: SHADOW }}>
             {line.label}
           </div>
         ) : null}
-        <Words line={line} t={t} activeColor={GOLD}
-          style={{ fontFamily: SERIF_ITALIC, fontStyle: "italic", fontWeight: 600, fontSize: 76 * s, lineHeight: 1.12, color: "#fff", textAlign: "center", padding: pad, textShadow: SHADOW }} />
+        <PagedBlockWords line={line} t={t} activeColor={accent.hex} pageTemplate="classic-paged"
+          style={{ fontFamily: SERIF_ITALIC, fontStyle: "italic", fontWeight: 600, fontSize: 68 * s, lineHeight: 1.14, color: "#fff", textAlign: "center", padding: pad, textShadow: SHADOW }} />
       </AbsoluteFill>
     );
   }
@@ -91,16 +103,21 @@ function CaptionLine({ line, t, window }: { line: Line; t: number; window: Capti
     const pop = spring({ frame: Math.round((t - line.start) * fps), fps, config: { damping: 12, stiffness: 160 } });
     return (
       <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: o, transform: `scale(${0.9 + pop * 0.1})` }}>
-        <Words line={line} t={t} activeColor="#ffffff" upper
-          style={{ fontFamily: SANS, fontWeight: 800, fontSize: 104 * s, lineHeight: 1.05, color: GOLD, textAlign: "center", padding: pad, textShadow: SHADOW }} />
+        <PagedBlockWords line={line} t={t} activeColor="#ffffff" upper pageTemplate="kinetic-slam"
+          style={{ fontFamily: SANS, fontWeight: 800, fontSize: 88 * s, lineHeight: 1.06, color: accent.hex, textAlign: "center", padding: pad, textShadow: SHADOW }} />
       </AbsoluteFill>
     );
   }
+  const timed = ensureTimedWords(line.words, line.text, line.dur);
   return (
-    <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: height * 0.245, opacity: o }}>
-      <Words line={line} t={t} activeColor={GOLD}
-        style={{ fontFamily: SANS, fontWeight: 800, fontSize: 66 * s, lineHeight: 1.15, color: "#fff", textAlign: "center", padding: pad, textShadow: SHADOW }} />
-    </AbsoluteFill>
+    <KineticCaption
+      words={timed}
+      t={t - line.start}
+      maxEnd={window.end - line.start}
+      outerOpacity={o}
+      style={captionStyle}
+      defaultTemplate={DEFAULT_HUMAN_TEMPLATE}
+    />
   );
 }
 
@@ -112,7 +129,9 @@ export const Captions: React.FC<{ data: RenderData }> = ({ data }) => {
   if (data.endCard && t >= data.endCard.at - 0.2) return null;
   return (
     <AbsoluteFill>
-      {scheduleCaptions(data.lines).map(({ line, window }) => <CaptionLine key={line.id} line={line} t={t} window={window} />)}
+      {scheduleCaptions(data.lines).map(({ line, window }) => (
+        <CaptionLine key={line.id} line={line} t={t} window={window} captionStyle={data.captionStyle} />
+      ))}
     </AbsoluteFill>
   );
 };

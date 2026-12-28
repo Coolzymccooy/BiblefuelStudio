@@ -20,6 +20,7 @@ import { isBedRef } from "../lib/sceneScript/music.js";
 import { normaliseRefine } from "../lib/sceneScript/refine.js";
 import { shotPlaybacks } from "../lib/sceneScript/renderData.js";
 import { captionTimingRefusal } from "../lib/sceneScript/captionTiming.js";
+import { DEFAULT_HUMAN_TEMPLATE, mergeCaptionsEdit, normaliseCaptions } from "../lib/sceneScript/captionTemplates.js";
 
 /**
  * Scene scripts: paste an authored cinematic script, voice it word for word,
@@ -56,6 +57,7 @@ function view(ctx, raw) {
   const plays = project.timeline ? Object.fromEntries(shotPlaybacks(project).map((p) => [p.id, p])) : {};
   return {
     ...rest,
+    captions: normaliseCaptions(project.captions, DEFAULT_HUMAN_TEMPLATE),
     source: { ignored: source.ignored, warnings: source.warnings, parsedAt: source.parsedAt },
     shots: project.shots.map((s) => ({
       ...s,
@@ -153,7 +155,9 @@ function applyEdit(project, body) {
       ...(str(body.look.style, MAX_LOOK_CHARS) !== undefined ? { style: str(body.look.style, MAX_LOOK_CHARS) } : {}),
     };
   }
-  if (body.captions && typeof body.captions.enabled === "boolean") next.captions = { enabled: body.captions.enabled };
+  if (body.captions && typeof body.captions === "object") {
+    next.captions = mergeCaptionsEdit(next.captions, body.captions, DEFAULT_HUMAN_TEMPLATE);
+  }
   if (body.endCard && typeof body.endCard === "object") {
     next.endCard = { reference: str(body.endCard.reference, 80) ?? "", text: str(body.endCard.text, 200) ?? "" };
   }

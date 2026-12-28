@@ -24,6 +24,11 @@ export const FONTS = Object.freeze({
   sans: "Montserrat-Variable.ttf",
   serif: "CormorantGaramond-Variable.ttf",
   serifItalic: "CormorantGaramond-Italic-Variable.ttf",
+  editorial: "InstrumentSerif-Regular.ttf",
+  editorialItalic: "InstrumentSerif-Italic.ttf",
+  playfairItalic: "PlayfairDisplay-BoldItalic.ttf",
+  display: "Anton.ttf",
+  script: "Caveat-Bold.ttf",
 });
 
 /** Render one composition of the bundle (Scene script's by default; Cartoon passes its own id). */

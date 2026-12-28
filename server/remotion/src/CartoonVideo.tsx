@@ -6,9 +6,11 @@
 import React from "react";
 import { AbsoluteFill, Easing, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { Audio, Video } from "@remotion/media";
-import { bedVolume, captionPages } from "../../src/lib/cartoon/filmCurves.js";
-import type { CartoonCaption, CartoonRenderData, CartoonShot, CartoonWord } from "./cartoonTypes";
+import { bedVolume } from "../../src/lib/cartoon/filmCurves.js";
+import { DEFAULT_CARTOON_TEMPLATE } from "../../src/lib/sceneScript/captionTemplates.js";
+import type { CartoonRenderData, CartoonShot } from "./cartoonTypes";
 import { EndCard, GOLD, SHADOW } from "./Captions";
+import { KineticCaption } from "./KineticCaption";
 import { SANS, SERIF_ITALIC, useFonts } from "./fonts";
 
 const DISSOLVE_FRAMES = 6;
@@ -21,9 +23,6 @@ const OPENING_FADE_SEC = 0.6;
 const VIDEO_STYLE: React.CSSProperties = { width: "100%", height: "100%" };
 const CLAMP = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const VERSE_MAX_LINES = 4;
-const CAPTION_LEAD_SEC = 0.1;
-const CAPTION_LINGER_SEC = 0.6;
-const CAPTION_FADE_SEC = 0.12;
 
 function useScale() {
   const { width, height } = useVideoConfig();
@@ -168,67 +167,23 @@ function VerseCard({ verse }: { verse: CartoonRenderData["verse"] }) {
   );
 }
 
-function CaptionWords({ words, t }: { words: CartoonWord[]; t: number }) {
-  const { fps } = useVideoConfig();
-  const { s, width } = useScale();
-  return (
-    <div style={{
-      display: "flex", flexWrap: "wrap", justifyContent: "center", columnGap: "0.28em", rowGap: "0.05em",
-      fontFamily: SANS, fontWeight: 800, fontSize: 62 * s, lineHeight: 1.15, color: "#fff", textAlign: "center",
-      padding: `0 ${width * 0.074}px`, textShadow: SHADOW,
-    }}>
-      {words.map((w, i) => {
-        const appear = spring({ frame: Math.round((t - w.start + 0.06) * fps), fps, config: { damping: 18, stiffness: 180 } });
-        const active = t >= w.start && t < w.end + 0.08;
-        return (
-          <span key={i} style={{
-            display: "inline-block", opacity: appear, color: active ? GOLD : "#fff",
-            transform: `translateY(${(1 - appear) * 22}px) scale(${0.92 + appear * 0.08})`,
-          }}>
-            {w.text}
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
-/** One spoken shot's caption: its words a phrase at a time, the speaker's name above the first time. */
-function CaptionView({ caption, t }: { caption: CartoonCaption; t: number }) {
-  const { s, height } = useScale();
-  const pages = captionPages(caption.words);
-  let index = -1;
-  pages.forEach((p, i) => { if (t >= p[0].start - CAPTION_LEAD_SEC) index = i; });
-  if (index < 0) return null;
-  const page = pages[index];
-  const next = pages[index + 1];
-  const showFrom = page[0].start - CAPTION_LEAD_SEC;
-  const nextFrom = next ? next[0].start - CAPTION_LEAD_SEC : Infinity;
-  const lingerTo = Math.min(page[page.length - 1].end + CAPTION_LINGER_SEC, caption.to);
-  const showTo = Math.min(nextFrom, lingerTo);
-  if (t > showTo) return null;
-  // A phrase that hands straight over to the next one swaps without fading out.
-  const fadeOut = nextFrom <= lingerTo ? 1 : interpolate(t, [showTo - CAPTION_FADE_SEC, showTo], [1, 0], CLAMP);
-  const opacity = Math.min(interpolate(t, [showFrom, showFrom + CAPTION_FADE_SEC], [0, 1], CLAMP), fadeOut);
-  return (
-    <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: height * 0.2, opacity }}>
-      {caption.showName && caption.speaker ? (
-        <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 34 * s, letterSpacing: "0.02em", color: GOLD, marginBottom: 12 * s, textShadow: SHADOW }}>
-          {caption.speaker}
-        </div>
-      ) : null}
-      <CaptionWords words={page} t={t} />
-    </AbsoluteFill>
-  );
-}
-
 function CartoonCaptions({ data }: { data: CartoonRenderData }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps;
   if (!data.captionsOn || t < data.verse.to || t >= data.endCard.from - 0.05) return null;
   const caption = data.captions.find((c) => t >= c.from && t < c.to);
-  return caption ? <CaptionView caption={caption} t={t} /> : null;
+  if (!caption) return null;
+  return (
+    <KineticCaption
+      words={caption.words}
+      t={t}
+      maxEnd={caption.to}
+      style={data.captionStyle}
+      defaultTemplate={DEFAULT_CARTOON_TEMPLATE}
+      speaker={caption.showName && caption.speaker ? caption.speaker : undefined}
+    />
+  );
 }
 
 function FadeFromBlack() {

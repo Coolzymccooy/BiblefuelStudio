@@ -24,6 +24,7 @@ import {
   applyEdit, rescript, scriptDraft, fits, tooLongSentence, checkOf, isLocked,
   ownMember, isPlainName, unreadyCast, listNames, drawnInOldStyle,
 } from "../lib/cartoon/edits.js";
+import { DEFAULT_CARTOON_TEMPLATE, normaliseCaptions } from "../lib/sceneScript/captionTemplates.js";
 
 /**
  * Cartoon mode API (spec section 7): script, cast portraits, shot list, film,
@@ -104,6 +105,7 @@ function view(raw, ctx) {
   const { source = {}, ...rest } = project;
   return {
     ...rest,
+    captions: normaliseCaptions(project.captions, DEFAULT_CARTOON_TEMPLATE),
     source: { markdown: source.markdown ?? "", ignored: source.ignored || [], warnings: source.warnings || [], parsedAt: source.parsedAt },
     cast: Object.fromEntries(Object.entries(project.cast || {}).map(([name, m]) => [name, { ...m, portrait: withoutFile(m?.portrait) }])),
     shots: (project.shots || []).map((s) => ({ ...s, clip: publicClip(s.clip) })),

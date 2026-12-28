@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { AlertTriangle, Clapperboard, Download, Mic, Sparkles, Square } from 'lucide-react';
 import { Button } from '../ui/Button';
 import type { SceneScriptProject } from '../../lib/sceneScriptTypes';
+import { DEFAULT_HUMAN_TEMPLATE, type SceneScriptCaptions } from '../../lib/captionTemplates';
 import { TimingQualityNotice } from '../ui/TimingQualityNotice';
 import { sceneScriptTimingProblems, sceneScriptTimingMessages } from '../../lib/timingQuality';
+import { CaptionStylePicker } from './CaptionStylePicker';
 import { clock, money } from './format';
 
 interface Props {
@@ -19,6 +21,7 @@ interface Props {
   onCancelRender: () => void;
   onRepairTiming: (lineIds: string[]) => void;
   onSetCaptions: (enabled: boolean) => void;
+  onCaptionsChange?: (patch: Partial<SceneScriptCaptions>) => void;
 }
 
 function Step({ n, title, status, children }: { n: number; title: string; status: string; children: React.ReactNode }) {
@@ -112,7 +115,7 @@ function RenderResult({ render }: { render: SceneScriptProject['render'] }) {
   );
 }
 
-function VideoStep({ project, busy, onRender, onCancelRender, onRepairTiming, onSetCaptions }: Pick<Props, 'project' | 'busy' | 'onRender' | 'onCancelRender' | 'onRepairTiming' | 'onSetCaptions'>) {
+function VideoStep({ project, busy, onRender, onCancelRender, onRepairTiming, onSetCaptions, onCaptionsChange }: Pick<Props, 'project' | 'busy' | 'onRender' | 'onCancelRender' | 'onRepairTiming' | 'onSetCaptions' | 'onCaptionsChange'>) {
   const problems = sceneScriptTimingProblems(project);
   const captionsEnabled = project.captions?.enabled !== false;
   const timingBlocked = captionsEnabled && problems.length > 0;
@@ -121,6 +124,15 @@ function VideoStep({ project, busy, onRender, onCancelRender, onRepairTiming, on
   const editingDisabled = rendering || busy !== null || project.running.voice || project.running.shots;
   return (
     <Step n={3} title="Video" status={rendering ? `Rendering ${render.progress ?? 0}%` : render.status === 'done' ? 'Ready' : ''}>
+      {onCaptionsChange && (
+        <CaptionStylePicker
+          value={project.captions}
+          defaultTemplate={DEFAULT_HUMAN_TEMPLATE}
+          disabled={editingDisabled}
+          idPrefix="human-captions"
+          onChange={onCaptionsChange}
+        />
+      )}
       {project.blockers.length > 0 && !rendering && (
         <ul className="space-y-1">{project.blockers.map((b) => <li key={b} className="text-help">{b}</li>)}</ul>
       )}

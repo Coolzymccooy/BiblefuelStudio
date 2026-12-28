@@ -3,6 +3,7 @@ import { ApiError } from './apiError';
 import type {
   LibraryClip, LibraryFilters, LibraryLead, MonthSpend, RerollJob, RerollPrice, SceneScriptProject, ShotRefine, SceneScriptSummary, ShotEstimate, VoiceOption,
 } from './sceneScriptTypes';
+import type { SceneScriptCaptions } from './captionTemplates';
 
 type Res = { ok: boolean; status?: number; data?: any; error?: string };
 
@@ -25,7 +26,7 @@ export interface ProjectEdit {
   title?: string;
   cast?: Record<string, unknown>;
   look?: Partial<SceneScriptProject['look']>;
-  captions?: { enabled: boolean };
+  captions?: Partial<SceneScriptCaptions>;
   endCard?: { reference: string; text: string };
   lines?: { id: string; text?: string; voice?: string | null; gapAfter?: number | null; retake?: boolean }[];
   shots?: { id: string; prompt?: string | null; offsetSec?: number; accept?: boolean; refine?: ShotRefine | null }[];

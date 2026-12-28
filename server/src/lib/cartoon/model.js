@@ -6,6 +6,7 @@ import { suggestBed } from "../sceneScript/music.js";
 import { estimateTokens, usdForTokens } from "../videoGen/spend.js";
 import { SEEDANCE_MODELS, seedanceRatio } from "../videoGen/providers/seedance.js";
 import { benchmarkUsd, canRefetch } from "../sceneScript/shotStage.js";
+import { normaliseCaptions, DEFAULT_CARTOON_TEMPLATE } from "../sceneScript/captionTemplates.js";
 
 /**
  * The stored cartoon project (spec section 7.4) and what ordering it would
@@ -80,7 +81,7 @@ export function cartoonFromScript(markdown, { now = new Date() } = {}) {
     shotListApproved: false,
     seed: randomInt(1, MAX_SEED + 1),
     music: { bed: suggestBed({ mood: BED_MOOD }) },
-    captions: { enabled: true },
+    captions: normaliseCaptions({ enabled: true }, DEFAULT_CARTOON_TEMPLATE),
     endCard: { text: "" },
     spentUsd: 0,
     render: { status: "idle" },
